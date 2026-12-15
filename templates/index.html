@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05080d">
+  <meta name="description" content="Jarvis personal AI assistant">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <title>JARVIS // Personal AI</title>
+</head>
+<body>
+  <div class="grid" aria-hidden="true"></div>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">MARK VII // PERSONAL AI</p>
+        <h1>JARVIS</h1>
+      </div>
+      <div class="core-status">
+        <span class="pulse"></span>
+        <span>CORE ONLINE</span>
+      </div>
+    </header>
+
+    <section class="status-strip" aria-label="System status">
+      <div><span>MODE</span><strong id="mode">TEXT</strong></div>
+      <div><span>MEMORY</span><strong>READY</strong></div>
+      <div><span>LOCAL TIME</span><strong id="clock">--:--</strong></div>
+      <button id="install-button" hidden>INSTALL APP</button>
+    </section>
+
+    <section id="messages" class="messages" aria-live="polite">
+      <article class="message jarvis">
+        <div class="avatar">J</div>
+        <div>
+          <p class="speaker">JARVIS</p>
+          <p>All systems nominal. How may I assist you?</p>
+        </div>
+      </article>
+    </section>
+
+    <form id="chat-form" class="composer">
+      <label for="message">COMMAND</label>
+      <div class="input-row">
+        <input id="message" autocomplete="off" placeholder="Ask Jarvis..." required>
+        <button id="mic-button" type="button" aria-label="Use voice input">MIC</button>
+        <button id="send-button" type="submit">SEND</button>
+      </div>
+      <p id="feedback" class="feedback">LOCAL SECURE SESSION // READY</p>
+    </form>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

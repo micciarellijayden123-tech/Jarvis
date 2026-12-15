@@ -1,0 +1,118 @@
+const form = document.querySelector("#chat-form");
+const input = document.querySelector("#message");
+const messages = document.querySelector("#messages");
+const feedback = document.querySelector("#feedback");
+const sendButton = document.querySelector("#send-button");
+const micButton = document.querySelector("#mic-button");
+const installButton = document.querySelector("#install-button");
+const clock = document.querySelector("#clock");
+let installPrompt = null;
+
+function updateClock() {
+  clock.textContent = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function addMessage(text, role) {
+  const article = document.createElement("article");
+  article.className = `message ${role}`;
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = role === "user" ? "YOU" : "J";
+  const content = document.createElement("div");
+  const speaker = document.createElement("p");
+  speaker.className = "speaker";
+  speaker.textContent = role === "user" ? "USER" : "JARVIS";
+  const body = document.createElement("p");
+  body.textContent = text;
+  content.append(speaker, body);
+  article.append(avatar, content);
+  messages.append(article);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function setBusy(busy) {
+  sendButton.disabled = busy;
+  input.disabled = busy;
+  feedback.textContent = busy ? "PROCESSING REQUEST..." : "LOCAL SECURE SESSION // READY";
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = input.value.trim();
+  if (!message) return;
+
+  addMessage(message, "user");
+  input.value = "";
+  setBusy(true);
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Request failed.");
+    addMessage(data.reply, "jarvis");
+  } catch (error) {
+    addMessage(error.message, "jarvis");
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+});
+
+if ("SpeechRecognition" in window || "webkitSpeechRecognition" in window) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  micButton.addEventListener("click", () => {
+    const recognition = new Recognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.onstart = () => {
+      feedback.textContent = "LISTENING...";
+      micButton.textContent = "LIVE";
+    };
+    recognition.onresult = (event) => {
+      input.value = event.results[0][0].transcript;
+      form.requestSubmit();
+    };
+    recognition.onerror = () => {
+      feedback.textContent = "VOICE INPUT UNAVAILABLE";
+    };
+    recognition.onend = () => {
+      micButton.textContent = "MIC";
+      feedback.textContent = "LOCAL SECURE SESSION // READY";
+    };
+    recognition.start();
+  });
+} else {
+  micButton.hidden = true;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.hidden = false;
+});
+
+installButton.addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  installButton.hidden = true;
+});
+
+window.addEventListener("appinstalled", () => {
+  installButton.hidden = true;
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/static/sw.js");
+}
+
+updateClock();
+setInterval(updateClock, 1000);

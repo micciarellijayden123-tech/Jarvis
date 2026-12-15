@@ -1,2 +1,50 @@
-# Jarvis
-Jarvis personal assistant
+# JARVIS Personal AI
+
+A futuristic personal assistant with text chat, voice input, memory, tools, and
+an installable browser interface.
+
+## Run the browser app
+
+Windows:
+
+```powershell
+.\run_jarvis_web.bat
+```
+
+The launcher asks for your Anthropic API key, starts the local server, and opens
+the JARVIS interface in your browser. The app can be installed as a PWA from the
+browser's install menu.
+
+## Run text mode
+
+```powershell
+.\run_jarvis.bat
+```
+
+For status only, without an API key:
+
+```powershell
+.\run_jarvis.bat -Status
+```
+
+## Manual setup
+
+Install Python 3.10 or newer, then install dependencies:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Set your Anthropic API key:
+
+```powershell
+$env:ANTHROPIC_API_KEY="your-key"
+```
+
+Start the browser app:
+
+```powershell
+python web_app.py
+```
+
+Open `http://127.0.0.1:5000`.
