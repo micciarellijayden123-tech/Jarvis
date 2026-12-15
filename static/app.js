@@ -148,7 +148,7 @@ window.addEventListener("appinstalled", () => {
 });
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/static/sw.js");
+  navigator.serviceWorker.register("/static/sw.js", { updateViaCache: "none" });
 }
 
 updateClock();
