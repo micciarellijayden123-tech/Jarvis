@@ -17,7 +17,7 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 if ($Status) {
-    & uv run --with anthropic python $jarvis --status
+    & uv run --with google-genai python $jarvis --status
     exit $LASTEXITCODE
 }
 
@@ -25,12 +25,12 @@ if ($Web -and -not (Test-Path $webApp)) {
     throw "Could not find web_app.py next to this launcher."
 }
 
-if (-not $env:ANTHROPIC_API_KEY) {
-    $secureKey = Read-Host "Paste your Anthropic API key" -AsSecureString
+if (-not $env:GEMINI_API_KEY -and -not $env:GOOGLE_API_KEY) {
+    $secureKey = Read-Host "Paste your Google Gemini API key" -AsSecureString
     $keyPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
 
     try {
-        $env:ANTHROPIC_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($keyPointer)
+        $env:GEMINI_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($keyPointer)
     }
     finally {
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($keyPointer)
@@ -46,9 +46,9 @@ elseif ($Voice) {
 }
 
 if ($Web) {
-    & uv run --with flask --with anthropic python @arguments
+    & uv run --with flask --with google-genai python @arguments
 }
 else {
-    & uv run --with anthropic python $jarvis @arguments
+    & uv run --with google-genai python $jarvis @arguments
 }
 exit $LASTEXITCODE

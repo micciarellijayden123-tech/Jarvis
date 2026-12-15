@@ -11,7 +11,7 @@ Windows:
 .\run_jarvis_web.bat
 ```
 
-The launcher asks for your Anthropic API key, starts the local server, and opens
+The launcher asks for your Google Gemini API key, starts the local server, and opens
 the JARVIS interface in your browser. The app can be installed as a PWA from the
 browser's install menu.
 
@@ -35,10 +35,10 @@ Install Python 3.10 or newer, then install dependencies:
 pip install -r requirements.txt
 ```
 
-Set your Anthropic API key:
+Set your Google Gemini API key:
 
 ```powershell
-$env:ANTHROPIC_API_KEY="your-key"
+$env:GEMINI_API_KEY="your-key"
 ```
 
 Start the browser app:

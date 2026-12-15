@@ -17,9 +17,10 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
-import anthropic
+from google import genai
+from google.genai import types
 
-MODEL = os.environ.get("JARVIS_MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("JARVIS_MODEL", "gemini-2.5-flash")
 MEMORY_FILE = Path(__file__).with_name("jarvis_memory.json")
 WAKE_WORD = "jarvis"
 
@@ -32,9 +33,9 @@ something worth keeping (preferences, names, plans), and check recall() when a
 question might depend on something they told you before. Address the user as
 "sir" or "ma'am" only occasionally."""
 
-client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
 speak_lock = threading.Lock()
 tts_engine = None
+chat = None
 
 
 # ---------------------------------------------------------------- memory ----
@@ -137,97 +138,31 @@ TOOL_FUNCS = {
     "open_website": open_website,
 }
 
-TOOLS = [
-    {
-        "name": "get_time",
-        "description": "Get the current local date and time.",
-        "input_schema": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "get_system_status",
-        "description": "Get a concise overview of this computer's operating system and storage.",
-        "input_schema": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "get_weather",
-        "description": "Get current weather for a city.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"city": {"type": "string"}},
-            "required": ["city"],
-        },
-    },
-    {
-        "name": "set_timer",
-        "description": "Set a countdown timer that announces when finished.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "seconds": {"type": "integer", "description": "Duration in seconds"},
-                "label": {"type": "string"},
-            },
-            "required": ["seconds"],
-        },
-    },
-    {
-        "name": "remember",
-        "description": "Save a note about the user or their plans to long-term memory.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"note": {"type": "string"}},
-            "required": ["note"],
-        },
-    },
-    {
-        "name": "recall",
-        "description": "Search long-term memory. Empty query returns recent notes.",
-        "input_schema": {"type": "object", "properties": {"query": {"type": "string"}}},
-    },
-    {
-        "name": "open_website",
-        "description": "Open a URL in the user's default web browser.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"url": {"type": "string"}},
-            "required": ["url"],
-        },
-    },
-]
-
-
 # ----------------------------------------------------------------- brain ----
-history: list = []
+def _get_chat():
+    global chat
+    if chat is None:
+        api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        if not api_key:
+            raise RuntimeError("Set GEMINI_API_KEY first (see README).")
+        client = genai.Client(api_key=api_key)
+        chat = client.chats.create(
+            model=MODEL,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                tools=list(TOOL_FUNCS.values()),
+                automatic_function_calling=types.AutomaticFunctionCallingConfig(
+                    disable=False
+                ),
+            ),
+        )
+    return chat
 
 
 def think(user_text: str) -> str:
     """Send text to the model, run any requested tools, return the final reply."""
-    history.append({"role": "user", "content": user_text})
-
-    while True:
-        response = client.messages.create(
-            model=MODEL,
-            max_tokens=1000,
-            system=SYSTEM_PROMPT,
-            tools=TOOLS,
-            messages=history,
-        )
-        history.append({"role": "assistant", "content": response.content})
-
-        if response.stop_reason != "tool_use":
-            return "".join(b.text for b in response.content if b.type == "text").strip()
-
-        results = []
-        for block in response.content:
-            if block.type == "tool_use":
-                print(f"  [tool] {block.name}({block.input})")
-                try:
-                    output = TOOL_FUNCS[block.name](**block.input)
-                except Exception as e:
-                    output = f"Error: {e}"
-                results.append(
-                    {"type": "tool_result", "tool_use_id": block.id, "content": str(output)}
-                )
-        history.append({"role": "user", "content": results})
+    response = _get_chat().send_message(user_text)
+    return response.text or ""
 
 
 # ----------------------------------------------------------------- voice ----
@@ -299,8 +234,10 @@ def main():
         print(get_system_status())
         return
 
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("Set ANTHROPIC_API_KEY first (see README).")
+    if not (
+        os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    ):
+        sys.exit("Set GEMINI_API_KEY first (see README).")
 
     print_boot_banner(voice)
 
