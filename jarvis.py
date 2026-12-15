@@ -64,7 +64,7 @@ def _load_local_env() -> None:
         name, value = line.split("=", 1)
         name = name.strip()
         value = value.strip().strip('"').strip("'")
-        if name and name not in os.environ:
+        if name and not os.environ.get(name):
             os.environ[name] = value
 
 
@@ -333,6 +333,7 @@ TOOL_FUNCS = {
 def _get_chat():
     global chat, client
     if chat is None:
+        _load_local_env()
         api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if not api_key:
             raise RuntimeError("Set GEMINI_API_KEY first (see README).")
