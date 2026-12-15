@@ -8,6 +8,7 @@ Run voice mode:  python jarvis.py --voice     (say "Jarvis, ..." to wake it)
 import json
 import os
 import platform
+import re
 import secrets
 import shutil
 import subprocess
@@ -364,6 +365,38 @@ def think(user_text: str) -> str:
 
 
 # ----------------------------------------------------------------- voice ----
+def _prepare_speech_text(text: str) -> str:
+    text = re.sub(r"https?://\S+", "link", text)
+    text = re.sub(r"`{1,3}([^`]+)`{1,3}", r"\1", text)
+    text = re.sub(r"[*_#]", " ", text)
+    text = text.replace("&", " and ").replace("+", " plus ").replace("@", " at ")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _speech_chunks(text: str, limit: int = 220) -> list[str]:
+    text = _prepare_speech_text(text)
+    if not text:
+        return []
+
+    chunks = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if len(sentence) <= limit:
+            chunks.append(sentence)
+            continue
+        words = sentence.split()
+        chunk = ""
+        for word in words:
+            candidate = f"{chunk} {word}".strip()
+            if chunk and len(candidate) > limit:
+                chunks.append(chunk)
+                chunk = word
+            else:
+                chunk = candidate
+        if chunk:
+            chunks.append(chunk)
+    return chunks
+
+
 def say(text: str) -> None:
     """Speak text aloud."""
     global tts_engine
@@ -371,9 +404,13 @@ def say(text: str) -> None:
         init_tts()
     if not text:
         return
+    chunks = _speech_chunks(text)
+    if not chunks:
+        return
     with speak_lock:
-        tts_engine.say(text)
-        tts_engine.runAndWait()
+        for chunk in chunks:
+            tts_engine.say(chunk)
+            tts_engine.runAndWait()
 
 
 def init_tts() -> None:
@@ -383,7 +420,19 @@ def init_tts() -> None:
     global tts_engine
     if tts_engine is None:
         tts_engine = pyttsx3.init()
-    tts_engine.setProperty("rate", 175)
+    preferred_voice = None
+    for voice in tts_engine.getProperty("voices"):
+        name = voice.name.lower()
+        if any(
+            marker in name
+            for marker in ("microsoft ryan", "microsoft george", "daniel", "english uk")
+        ):
+            preferred_voice = voice
+            break
+    if preferred_voice is not None:
+        tts_engine.setProperty("voice", preferred_voice.id)
+    tts_engine.setProperty("rate", 160)
+    tts_engine.setProperty("volume", 1.0)
 
 
 def init_voice():

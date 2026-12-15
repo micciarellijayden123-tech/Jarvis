@@ -7,6 +7,8 @@ const micButton = document.querySelector("#mic-button");
 const installButton = document.querySelector("#install-button");
 const clock = document.querySelector("#clock");
 let installPrompt = null;
+let speechGeneration = 0;
+let speechQueue = [];
 
 function getJarvisVoice() {
   const voices = window.speechSynthesis.getVoices();
@@ -32,16 +34,69 @@ function getJarvisVoice() {
   ) || null;
 }
 
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
+function prepareSpeechText(text) {
+  return text
+    .replace(/https?:\/\/\S+/g, "link")
+    .replace(/`{1,3}([^`]+)`{1,3}/g, "$1")
+    .replace(/[*_#]/g, " ")
+    .replace(/&/g, " and ")
+    .replace(/\+/g, " plus ")
+    .replace(/@/g, " at ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function splitSpeechText(text, limit = 180) {
+  const cleanText = prepareSpeechText(text);
+  if (!cleanText) return [];
+
+  const chunks = [];
+  const sentences = cleanText.split(/(?<=[.!?])\s+/);
+  for (const sentence of sentences) {
+    if (sentence.length <= limit) {
+      chunks.push(sentence);
+      continue;
+    }
+    const words = sentence.split(" ");
+    let chunk = "";
+    for (const word of words) {
+      const candidate = chunk ? `${chunk} ${word}` : word;
+      if (chunk && candidate.length > limit) {
+        chunks.push(chunk);
+        chunk = word;
+      } else {
+        chunk = candidate;
+      }
+    }
+    if (chunk) chunks.push(chunk);
+  }
+  return chunks;
+}
+
+function playNextSpeechChunk(generation) {
+  if (generation !== speechGeneration || !speechQueue.length) {
+    return;
+  }
+
+  const chunk = speechQueue.shift();
+  const utterance = new SpeechSynthesisUtterance(chunk);
   utterance.voice = getJarvisVoice();
   utterance.lang = "en-GB";
-  utterance.rate = 0.9;
-  utterance.pitch = 0.78;
+  utterance.rate = 0.92;
+  utterance.pitch = 0.82;
   utterance.volume = 1;
+  utterance.onend = () => playNextSpeechChunk(generation);
+  utterance.onerror = () => playNextSpeechChunk(generation);
   window.speechSynthesis.speak(utterance);
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechGeneration += 1;
+  const generation = speechGeneration;
+  window.speechSynthesis.cancel();
+  speechQueue = splitSpeechText(text);
+  playNextSpeechChunk(generation);
 }
 
 function updateClock() {
