@@ -11,6 +11,7 @@ import platform
 import shutil
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
@@ -19,6 +20,7 @@ from pathlib import Path
 
 from google import genai
 from google.genai import types
+from google.genai import errors
 
 MODEL = os.environ.get("JARVIS_MODEL", "gemini-3.5-flash-lite")
 MEMORY_FILE = Path(__file__).with_name("jarvis_memory.json")
@@ -162,8 +164,14 @@ def _get_chat():
 
 def think(user_text: str) -> str:
     """Send text to the model, run any requested tools, return the final reply."""
-    response = _get_chat().send_message(user_text)
-    return response.text or ""
+    for attempt in range(3):
+        try:
+            response = _get_chat().send_message(user_text)
+            return response.text or ""
+        except errors.ServerError as error:
+            if error.code != 503 or attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
 
 
 # ----------------------------------------------------------------- voice ----
