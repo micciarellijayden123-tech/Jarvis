@@ -8,6 +8,15 @@ const installButton = document.querySelector("#install-button");
 const clock = document.querySelector("#clock");
 let installPrompt = null;
 
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "en-US";
+  utterance.rate = 1;
+  window.speechSynthesis.speak(utterance);
+}
+
 function updateClock() {
   clock.textContent = new Date().toLocaleTimeString([], {
     hour: "2-digit",
@@ -31,6 +40,7 @@ function addMessage(text, role) {
   article.append(avatar, content);
   messages.append(article);
   messages.scrollTop = messages.scrollHeight;
+  if (role === "jarvis") speak(text);
 }
 
 function setBusy(busy) {

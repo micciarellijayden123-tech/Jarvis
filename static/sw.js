@@ -1,4 +1,4 @@
-const CACHE = "jarvis-pwa-v1";
+const CACHE = "jarvis-pwa-v2";
 const SHELL = [
   "/",
   "/static/style.css",
