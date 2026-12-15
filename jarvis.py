@@ -20,7 +20,7 @@ from pathlib import Path
 from google import genai
 from google.genai import types
 
-MODEL = os.environ.get("JARVIS_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("JARVIS_MODEL", "gemini-3.5-flash-lite")
 MEMORY_FILE = Path(__file__).with_name("jarvis_memory.json")
 WAKE_WORD = "jarvis"
 
