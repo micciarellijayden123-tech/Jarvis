@@ -45,6 +45,15 @@ Set your Google Gemini API key:
 $env:GEMINI_API_KEY="your-key"
 ```
 
+To keep the key across Git updates, create a `.env` file next to `jarvis.py`:
+
+```text
+GEMINI_API_KEY=your-key
+```
+
+The `.env` file is ignored by Git and loaded automatically by the Windows
+launchers.
+
 Start the browser app:
 
 ```powershell

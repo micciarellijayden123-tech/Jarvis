@@ -7,9 +7,22 @@ param(
 $ErrorActionPreference = "Stop"
 $jarvis = Join-Path $PSScriptRoot "jarvis.py"
 $webApp = Join-Path $PSScriptRoot "web_app.py"
+$envFile = Join-Path $PSScriptRoot ".env"
 
 if (-not (Test-Path $jarvis)) {
     throw "Could not find jarvis.py next to this launcher."
+}
+
+if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+        if ($_ -match '^\s*([^#][^=]*)=(.*)$') {
+            $name = $matches[1].Trim()
+            $value = $matches[2].Trim().Trim('"').Trim("'")
+            if (-not (Test-Path "Env:$name")) {
+                Set-Item -Path "Env:$name" -Value $value
+            }
+        }
+    }
 }
 
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
