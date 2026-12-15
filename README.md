@@ -66,5 +66,6 @@ $env:JARVIS_PROJECT_ROOT="Z:\YourProject"
 .\run_jarvis_web.bat
 ```
 
-The configured project currently has no `.git` folder, so Git commit/push
-operations are unavailable until the project is initialized as a Git repository.
+The configured project is now a Git repository on `main` with the
+`Ingodspresence` GitHub repository as `origin`. JARVIS can prepare Git commit
+and push commands, but each command requires a confirmation code.
