@@ -26,6 +26,7 @@ from google.genai import errors
 
 MODEL = os.environ.get("JARVIS_MODEL", "gemini-3.5-flash-lite")
 MEMORY_FILE = Path(__file__).with_name("jarvis_memory.json")
+ENV_FILE = Path(__file__).with_name(".env")
 PROJECT_COMMAND_ROOT = (
     Path(os.environ["JARVIS_PROJECT_ROOT"])
     if os.environ.get("JARVIS_PROJECT_ROOT")
@@ -50,6 +51,24 @@ tts_engine = None
 chat = None
 client = None
 pending_project_action = None
+
+
+# ---------------------------------------------------------------- configuration ----
+def _load_local_env() -> None:
+    if not ENV_FILE.exists():
+        return
+    for raw_line in ENV_FILE.read_text().splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip().strip('"').strip("'")
+        if name and name not in os.environ:
+            os.environ[name] = value
+
+
+_load_local_env()
 
 
 # ---------------------------------------------------------------- memory ----
