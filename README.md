@@ -15,6 +15,10 @@ The launcher asks for your Google Gemini API key, starts the local server, and o
 the JARVIS interface in your browser. The app can be installed as a PWA from the
 browser's install menu.
 
+Browser replies use the closest available British English voice, with a calm,
+lower-pitched presentation. The exact film voice cannot be reproduced by the
+browser's built-in speech engine.
+
 ## Run text mode
 
 ```powershell

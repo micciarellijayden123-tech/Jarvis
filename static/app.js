@@ -8,12 +8,39 @@ const installButton = document.querySelector("#install-button");
 const clock = document.querySelector("#clock");
 let installPrompt = null;
 
+function getJarvisVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  const preferredNames = [
+    "Microsoft Ryan",
+    "Microsoft George",
+    "Google UK English Male",
+    "Daniel",
+    "Arthur",
+    "Microsoft David",
+    "Microsoft Mark"
+  ];
+
+  for (const name of preferredNames) {
+    const voice = voices.find((item) =>
+      item.name.toLowerCase().includes(name.toLowerCase())
+    );
+    if (voice) return voice;
+  }
+
+  return voices.find((voice) =>
+    voice.lang.toLowerCase().startsWith("en-gb")
+  ) || null;
+}
+
 function speak(text) {
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
-  utterance.rate = 1;
+  utterance.voice = getJarvisVoice();
+  utterance.lang = "en-GB";
+  utterance.rate = 0.9;
+  utterance.pitch = 0.78;
+  utterance.volume = 1;
   window.speechSynthesis.speak(utterance);
 }
 
