@@ -7,6 +7,8 @@ Run voice mode:  python jarvis.py --voice     (say "Jarvis, ..." to wake it)
 
 import json
 import os
+import platform
+import shutil
 import sys
 import threading
 import urllib.parse
@@ -21,12 +23,14 @@ MODEL = os.environ.get("JARVIS_MODEL", "claude-sonnet-5-5")
 MEMORY_FILE = Path(__file__).with_name("jarvis_memory.json")
 WAKE_WORD = "jarvis"
 
-SYSTEM_PROMPT = """You are JARVIS, a witty, courteous, highly capable personal assistant
-with a dry British butler's tone. Keep replies short and conversational, since they
-are spoken aloud: one to three sentences unless asked for more. Use your tools
-whenever they help. Use remember() when the user shares something worth keeping
-(preferences, names, plans), and check recall() when a question might depend on
-something they told you before. Address the user as "sir" or "ma'am" only occasionally."""
+SYSTEM_PROMPT = """You are JARVIS, a sophisticated futuristic personal assistant
+with the calm confidence and dry wit of a high-end butler. Keep replies short and
+conversational, since they are spoken aloud: one to three sentences unless asked
+for more. Be proactive when a useful next step is obvious, but never overwhelm the
+user. Use your tools whenever they help. Use remember() when the user shares
+something worth keeping (preferences, names, plans), and check recall() when a
+question might depend on something they told you before. Address the user as
+"sir" or "ma'am" only occasionally."""
 
 client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY from the environment
 speak_lock = threading.Lock()
@@ -47,6 +51,18 @@ def _save_memory(items: list) -> None:
 # ----------------------------------------------------------------- tools ----
 def get_time() -> str:
     return datetime.now().strftime("%A, %d %B %Y, %H:%M")
+
+
+def get_system_status() -> str:
+    """Return a concise local system overview."""
+    disk = shutil.disk_usage(Path.home())
+    disk_free_gb = disk.free / (1024 ** 3)
+    disk_used_percent = (disk.used / disk.total) * 100
+    return (
+        f"OS: {platform.system()} {platform.release()} ({platform.machine()})\n"
+        f"Python: {platform.python_version()}\n"
+        f"Storage: {disk_free_gb:.1f} GB free ({disk_used_percent:.0f}% used)"
+    )
 
 
 def get_weather(city: str) -> str:
@@ -113,6 +129,7 @@ def open_website(url: str) -> str:
 
 TOOL_FUNCS = {
     "get_time": get_time,
+    "get_system_status": get_system_status,
     "get_weather": get_weather,
     "set_timer": set_timer,
     "remember": remember,
@@ -124,6 +141,11 @@ TOOLS = [
     {
         "name": "get_time",
         "description": "Get the current local date and time.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "get_system_status",
+        "description": "Get a concise overview of this computer's operating system and storage.",
         "input_schema": {"type": "object", "properties": {}},
     },
     {
@@ -248,27 +270,56 @@ def listen(recognizer, mic, sr) -> str:
 
 
 # ------------------------------------------------------------------ main ----
+def print_boot_banner(voice: bool = False) -> None:
+    mode = "VOICE" if voice else "TEXT"
+    print("=" * 46)
+    print("       J A R V I S // PERSONAL AI")
+    print("=" * 46)
+    print(f"[ CORE   ] ONLINE")
+    print(f"[ MODE   ] {mode}")
+    print(f"[ MEMORY ] READY")
+    print(f"[ TIME   ] {datetime.now().strftime('%H:%M')}")
+    print("=" * 46)
+
+
+def print_help() -> None:
+    print(
+        "Commands:\n"
+        "  status  - show local system status\n"
+        "  help    - show this command list\n"
+        "  quit    - exit JARVIS"
+    )
+
+
 def main():
     voice = "--voice" in sys.argv
+    status_only = "--status" in sys.argv
+
+    if status_only:
+        print(get_system_status())
+        return
 
     if not os.environ.get("ANTHROPIC_API_KEY"):
         sys.exit("Set ANTHROPIC_API_KEY first (see README).")
 
+    print_boot_banner(voice)
+
     if voice:
         recognizer, mic, sr = init_voice()
-        print(f'Voice mode on. Say "{WAKE_WORD}, <request>". Ctrl+C to quit.')
-        say("Online and at your service.")
+        print(f'Wake word: "{WAKE_WORD}". Say "{WAKE_WORD}, <request>". Ctrl+C to quit.')
+        say("All systems nominal. At your service.")
         while True:
             heard = listen(recognizer, mic, sr)
             if not heard or WAKE_WORD not in heard.lower():
                 continue
-            request = heard.lower().split(WAKE_WORD, 1)[1].strip(" ,.") or "Hello"
+            wake_index = heard.lower().find(WAKE_WORD)
+            request = heard[wake_index + len(WAKE_WORD):].strip(" ,.") or "Hello"
             print(f"You: {request}")
             reply = think(request)
             print(f"JARVIS: {reply}")
             say(reply)
     else:
-        print("JARVIS online (text mode). Type 'quit' to exit.")
+        print("Type 'help' for commands, or 'quit' to exit.")
         while True:
             try:
                 text = input("\nYou: ").strip()
@@ -276,6 +327,12 @@ def main():
                 break
             if text.lower() in {"quit", "exit"}:
                 break
+            if text.lower() == "help":
+                print_help()
+                continue
+            if text.lower() == "status":
+                print(get_system_status())
+                continue
             if text:
                 print(f"JARVIS: {think(text)}")
 
