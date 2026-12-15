@@ -21,6 +21,10 @@ if ($Status) {
     exit $LASTEXITCODE
 }
 
+if (-not $env:JARVIS_PROJECT_ROOT) {
+    $env:JARVIS_PROJECT_ROOT = 'Z:\Ingodspresence-main'
+}
+
 if ($Web -and -not (Test-Path $webApp)) {
     throw "Could not find web_app.py next to this launcher."
 }

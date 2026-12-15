@@ -8,7 +8,9 @@ Run voice mode:  python jarvis.py --voice     (say "Jarvis, ..." to wake it)
 import json
 import os
 import platform
+import secrets
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -24,6 +26,14 @@ from google.genai import errors
 
 MODEL = os.environ.get("JARVIS_MODEL", "gemini-3.5-flash-lite")
 MEMORY_FILE = Path(__file__).with_name("jarvis_memory.json")
+PROJECT_COMMAND_ROOT = (
+    Path(os.environ["JARVIS_PROJECT_ROOT"])
+    if os.environ.get("JARVIS_PROJECT_ROOT")
+    else None
+)
+PROJECT_ROOT = (
+    PROJECT_COMMAND_ROOT.resolve() if PROJECT_COMMAND_ROOT is not None else None
+)
 WAKE_WORD = "jarvis"
 
 SYSTEM_PROMPT = """You are JARVIS, a sophisticated futuristic personal assistant
@@ -39,6 +49,7 @@ speak_lock = threading.Lock()
 tts_engine = None
 chat = None
 client = None
+pending_project_action = None
 
 
 # ---------------------------------------------------------------- memory ----
@@ -131,6 +142,157 @@ def open_website(url: str) -> str:
     return f"Opened {url}."
 
 
+def _require_project_root() -> Path:
+    if PROJECT_ROOT is None or not PROJECT_ROOT.exists():
+        raise RuntimeError(
+            "Set JARVIS_PROJECT_ROOT to the project folder before using project tools."
+        )
+    return PROJECT_ROOT
+
+
+def _resolve_project_path(relative_path: str) -> Path:
+    root = _require_project_root()
+    path = (root / relative_path).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("Project path must stay inside JARVIS_PROJECT_ROOT.")
+    return path
+
+
+def list_project_files(subdirectory: str = "") -> str:
+    """List files in the configured project, optionally below a subdirectory."""
+    root = _require_project_root()
+    folder = _resolve_project_path(subdirectory)
+    if not folder.exists():
+        return f"Folder not found: {subdirectory}"
+    if not folder.is_dir():
+        return f"Not a folder: {subdirectory}"
+
+    ignored = {".git", "node_modules", "__pycache__", ".venv"}
+    files = []
+    for path in folder.rglob("*"):
+        if any(part in ignored for part in path.parts):
+            continue
+        if path.is_file():
+            files.append(str(path.relative_to(root)))
+        if len(files) >= 250:
+            break
+    return "\n".join(files) if files else "No files found."
+
+
+def read_project_file(relative_path: str) -> str:
+    """Read a text file from the configured project."""
+    path = _resolve_project_path(relative_path)
+    if not path.exists() or not path.is_file():
+        return f"File not found: {relative_path}"
+    try:
+        content = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return f"Not a readable text file: {relative_path}"
+    return content[:12000]
+
+
+def search_project(query: str) -> str:
+    """Search text files in the configured project for a query."""
+    root = _require_project_root()
+    ignored = {".git", "node_modules", "__pycache__", ".venv"}
+    matches = []
+    query = query.lower()
+
+    for path in root.rglob("*"):
+        if any(part in ignored for part in path.parts) or not path.is_file():
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        for line_number, line in enumerate(lines, 1):
+            if query in line.lower():
+                matches.append(
+                    f"{path.relative_to(root)}:{line_number}: {line.strip()}"
+                )
+                if len(matches) >= 100:
+                    return "\n".join(matches)
+    return "\n".join(matches) if matches else "No matches found."
+
+
+def git_status() -> str:
+    """Return the configured project's Git status without changing it."""
+    root = _require_project_root()
+    result = subprocess.run(
+        ["git", "status", "--short", "--branch"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    return result.stdout.strip() or result.stderr.strip()
+
+
+def stage_project_edit(relative_path: str, content: str) -> str:
+    """Stage a project file edit for explicit user confirmation."""
+    global pending_project_action
+    path = _resolve_project_path(relative_path)
+    if path.exists() and not path.is_file():
+        raise ValueError("The target path is not a file.")
+    code = secrets.token_hex(3)
+    pending_project_action = {
+        "type": "edit",
+        "path": path,
+        "content": content,
+        "code": code,
+    }
+    return (
+        f"Prepared {relative_path}. Reply with confirmation code {code} "
+        "to apply this edit."
+    )
+
+
+def stage_project_command(command: str) -> str:
+    """Stage a project command for explicit user confirmation."""
+    global pending_project_action
+    _require_project_root()
+    code = secrets.token_hex(3)
+    pending_project_action = {
+        "type": "command",
+        "command": command,
+        "code": code,
+    }
+    return (
+        f"Prepared command: {command}. Reply with confirmation code {code} "
+        "to run it."
+    )
+
+
+def apply_project_change(confirmation_code: str) -> str:
+    """Apply the staged edit or command after the user supplies its confirmation code."""
+    global pending_project_action
+    if pending_project_action is None:
+        return "No project change is waiting for confirmation."
+    if not secrets.compare_digest(
+        confirmation_code.strip(), pending_project_action["code"]
+    ):
+        return "Incorrect confirmation code."
+
+    action = pending_project_action
+    pending_project_action = None
+    root = _require_project_root()
+    if action["type"] == "edit":
+        action["path"].parent.mkdir(parents=True, exist_ok=True)
+        action["path"].write_text(action["content"], encoding="utf-8")
+        return f"Applied edit: {action['path'].relative_to(root)}"
+
+    result = subprocess.run(
+        action["command"],
+        cwd=PROJECT_COMMAND_ROOT,
+        shell=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    output = (result.stdout + result.stderr).strip()
+    return f"Command exit code {result.returncode}:\n{output}"
+
+
 TOOL_FUNCS = {
     "get_time": get_time,
     "get_system_status": get_system_status,
@@ -139,6 +301,13 @@ TOOL_FUNCS = {
     "remember": remember,
     "recall": recall,
     "open_website": open_website,
+    "list_project_files": list_project_files,
+    "read_project_file": read_project_file,
+    "search_project": search_project,
+    "git_status": git_status,
+    "stage_project_edit": stage_project_edit,
+    "stage_project_command": stage_project_command,
+    "apply_project_change": apply_project_change,
 }
 
 # ----------------------------------------------------------------- brain ----

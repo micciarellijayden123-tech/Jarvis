@@ -52,3 +52,19 @@ python web_app.py
 ```
 
 Open `http://127.0.0.1:5000`.
+
+## Project work
+
+The Windows launcher connects JARVIS to `Z:\Ingodspresence-main`. JARVIS can
+list, read, and search project files, inspect Git status, and prepare edits or
+commands. Edits and commands require a confirmation code before they run.
+
+For another project, set `JARVIS_PROJECT_ROOT` before starting JARVIS:
+
+```powershell
+$env:JARVIS_PROJECT_ROOT="Z:\YourProject"
+.\run_jarvis_web.bat
+```
+
+The configured project currently has no `.git` folder, so Git commit/push
+operations are unavailable until the project is initialized as a Git repository.
