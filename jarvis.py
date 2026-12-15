@@ -36,6 +36,7 @@ question might depend on something they told you before. Address the user as
 speak_lock = threading.Lock()
 tts_engine = None
 chat = None
+client = None
 
 
 # ---------------------------------------------------------------- memory ----
@@ -140,7 +141,7 @@ TOOL_FUNCS = {
 
 # ----------------------------------------------------------------- brain ----
 def _get_chat():
-    global chat
+    global chat, client
     if chat is None:
         api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         if not api_key:
