@@ -345,22 +345,31 @@ def think(user_text: str) -> str:
 
 # ----------------------------------------------------------------- voice ----
 def say(text: str) -> None:
-    """Speak text aloud if voice mode is on."""
+    """Speak text aloud."""
     global tts_engine
     if tts_engine is None:
+        init_tts()
+    if not text:
         return
     with speak_lock:
         tts_engine.say(text)
         tts_engine.runAndWait()
 
 
-def init_voice():
+def init_tts() -> None:
+    """Initialize the local text-to-speech engine."""
     import pyttsx3
-    import speech_recognition as sr
 
     global tts_engine
-    tts_engine = pyttsx3.init()
+    if tts_engine is None:
+        tts_engine = pyttsx3.init()
     tts_engine.setProperty("rate", 175)
+
+
+def init_voice():
+    import speech_recognition as sr
+
+    init_tts()
     recognizer = sr.Recognizer()
     mic = sr.Microphone()
     with mic as source:
@@ -435,6 +444,7 @@ def main():
             say(reply)
     else:
         print("Type 'help' for commands, or 'quit' to exit.")
+        init_tts()
         while True:
             try:
                 text = input("\nYou: ").strip()
@@ -449,7 +459,9 @@ def main():
                 print(get_system_status())
                 continue
             if text:
-                print(f"JARVIS: {think(text)}")
+                reply = think(text)
+                print(f"JARVIS: {reply}")
+                say(reply)
 
 
 if __name__ == "__main__":

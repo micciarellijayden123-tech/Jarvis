@@ -50,9 +50,9 @@ elseif ($Voice) {
 }
 
 if ($Web) {
-    & uv run --with flask --with google-genai python @arguments
+    & uv run --with flask --with google-genai --with pyttsx3 python @arguments
 }
 else {
-    & uv run --with google-genai python $jarvis @arguments
+    & uv run --with google-genai --with pyttsx3 --with SpeechRecognition python $jarvis @arguments
 }
 exit $LASTEXITCODE
